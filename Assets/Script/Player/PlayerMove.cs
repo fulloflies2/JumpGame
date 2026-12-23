@@ -21,12 +21,24 @@ public class PlayerMove : MonoBehaviour
     // Update is called once per frame
     void Update()
     {
-        //左右移动
-        XMove();
-
-        //动画控制
+        // 输入每帧读取，保证响应及时
+        moveController = Input.GetAxisRaw("Horizontal");
+        // 动画控制
         AnimationControl();
+    }
 
+    // 物理速度统一在 FixedUpdate 应用，与 Kinematic 平台的物理步调一致
+    void FixedUpdate()
+    {
+        float platformVx = playerJump != null ? playerJump.PlatformVelocity.x : 0f;
+        float vy = rb.velocity.y;
+
+        // 站在移动平台上且没起跳时，竖直速度直接锁定为平台竖直速度
+        // 这样平台到最高点由升转降时，角色同步换向，不会残留向上速度而“弹起”
+        if (playerJump != null && playerJump.IsGround && playerJump.OnPlatform && !playerJump.IsJump)
+            vy = playerJump.PlatformVelocity.y;
+
+        rb.velocity = new Vector2(moveSpeed * moveController + platformVx, vy);
     }
 
     private void AnimationControl()
@@ -43,13 +55,5 @@ public class PlayerMove : MonoBehaviour
         {
             transform.localScale = new Vector2(-1, 1);
         }
-    }
-
-    private void XMove()
-    {
-        moveController = Input.GetAxisRaw("Horizontal");
-        // 站在移动平台上时叠加平台速度，既跟着平台走又不影响自身左右移动
-        float platformVx = playerJump != null ? playerJump.PlatformVelocity.x : 0f;
-        rb.velocity = new Vector2(moveSpeed * moveController + platformVx, rb.velocity.y);
     }
 }

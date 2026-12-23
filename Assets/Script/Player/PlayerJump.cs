@@ -14,6 +14,8 @@ public class PlayerJump : MonoBehaviour
     private bool isJump;
     private PlatformMove standingPlatform; // 脚下站立的移动平台
     public bool IsGround => isGround;
+    public bool IsJump => isJump;
+    public bool OnPlatform => standingPlatform != null;
     // 脚下平台的速度，供 PlayerMove 叠加；没站在平台上时为 Vector2.zero
     public Vector2 PlatformVelocity => standingPlatform != null ? standingPlatform.Velocity : Vector2.zero;
     // Start is called before the first frame update
@@ -31,7 +33,6 @@ public class PlayerJump : MonoBehaviour
         IsGroundCheck();
         Jump();
         AnimationControl();
-
         UpdateJumpPhysics();
     }
 
@@ -43,10 +44,6 @@ public class PlayerJump : MonoBehaviour
         //Physics2D是 Unity 里负责 2D 物理查询和全局设置 的静态类
         if (rb.velocity.y < -0.3f && !isGround)
             rb.velocity += new Vector2(0, Physics2D.gravity.y * Time.deltaTime);
-
-        // 落地后结束本次跳跃状态
-        if (isGround && rb.velocity.y <= 0)
-            isJump = false;
 
         // 长按空格且在上升时，持续增加向上的速度
         if (Input.GetButton("Jump") && isJump && rb.velocity.y > 0)
@@ -71,17 +68,20 @@ public class PlayerJump : MonoBehaviour
         //参数四:检测指定层
         //返回值:RaycastHit2D
         RaycastHit2D hit = Physics2D.Raycast(transform.position, Vector2.down, isGroundCheckLine, groundLayer);
+        bool wasGround = isGround;
         isGround = hit;
         animator.SetBool("isGround", isGround);
 
-        // 顺带记录脚下撞到的平台（如果是移动平台，就能拿到它的速度）
-        standingPlatform = hit.collider != null ? hit.collider.GetComponent<PlatformMove>() : null;
+        // 刚落地就结束跳跃状态，不能依赖 rb.velocity.y <= 0：
+        // 落到上升的平台上时 vy 是正的，会让 isJump 一直为 true，
+        // 导致 PlayerMove 的竖直速度锁定失效，第一次到最高点被弹起。
+        // 用「离地 -> 着地」的跳变判断，也不会误清掉本帧刚按下的跳跃。
+        if (isGround && !wasGround)
+            isJump = false;
 
-        // 站在平台上时，让角色竖直速度跟随平台，保持与平台贴合，
-        // 避免平台上下移动时脱离地面导致 isGround 反复跳变、动画在 idle/fall 间闪烁
-        // 放在这里（Jump 之前），这样按跳跃时 Jump() 会用 jumpStrength 覆盖它
-        if (isGround && standingPlatform != null)
-            rb.velocity = new Vector2(rb.velocity.x, standingPlatform.Velocity.y);
+        // 顺带记录脚下撞到的平台（如果是移动平台，供 PlayerMove 叠加水平速度）
+        // 竖直方向由 PlayerMove.FixedUpdate 在站立时锁定为平台竖直速度
+        standingPlatform = hit.collider != null ? hit.collider.GetComponent<PlatformMove>() : null;
     }
 
     private void AnimationControl()
@@ -118,7 +118,7 @@ public class PlayerJump : MonoBehaviour
      * 以下为"不设父子关系、手动叠加平台位移"的旧方案（已停用，注释保留）
      *
      * 为什么不用它：
-     * 实测该方法没有效果，角色不能正确跟随平台。
+     * 实测该方法会导致人物在平台上移动时会被减速。
      * 因此改回第一种方案：
      *   - 平台挂 Kinematic Rigidbody2D，用 rb.velocity 驱动（见 PlatformMove.cs）
      *   - 角色用 SetParent(collision.transform, true) 绑定父子关系
