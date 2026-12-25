@@ -16,6 +16,7 @@ public class PlayerJump : MonoBehaviour
     public bool IsGround => isGround;
     public bool IsJump => isJump;
     public bool OnPlatform => standingPlatform != null;
+    public bool doubleJump = false;//二段跳检测
     // 脚下平台的速度，供 PlayerMove 叠加；没站在平台上时为 Vector2.zero
     public Vector2 PlatformVelocity => standingPlatform != null ? standingPlatform.Velocity : Vector2.zero;
     // Start is called before the first frame update
@@ -77,7 +78,10 @@ public class PlayerJump : MonoBehaviour
         // 导致 PlayerMove 的竖直速度锁定失效，第一次到最高点被弹起。
         // 用「离地 -> 着地」的跳变判断，也不会误清掉本帧刚按下的跳跃。
         if (isGround && !wasGround)
+        {
             isJump = false;
+            doubleJump = false;
+        }
 
         // 顺带记录脚下撞到的平台（如果是移动平台，供 PlayerMove 叠加水平速度）
         // 竖直方向由 PlayerMove.FixedUpdate 在站立时锁定为平台竖直速度
@@ -99,6 +103,12 @@ public class PlayerJump : MonoBehaviour
         {
             rb.velocity = new Vector2(rb.velocity.x, jumpStrength);
             isJump = true;
+        }
+        //二段跳：用 else if 避免与地面起跳在同一帧连续触发
+        else if (Input.GetButtonDown("Jump") && isJump && !doubleJump)
+        {
+            rb.velocity = new Vector2(rb.velocity.x, jumpStrength);
+            doubleJump = true;
         }
     }
 

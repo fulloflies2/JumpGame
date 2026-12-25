@@ -36,7 +36,10 @@ public class PlayerMove : MonoBehaviour
         // 站在移动平台上且没起跳时，竖直速度直接锁定为平台竖直速度
         // 这样平台到最高点由升转降时，角色同步换向，不会残留向上速度而“弹起”
         if (playerJump != null && playerJump.IsGround && playerJump.OnPlatform && !playerJump.IsJump)
+        {
             vy = playerJump.PlatformVelocity.y;
+            // Debug.Log("代码生效");
+        }
 
         rb.velocity = new Vector2(moveSpeed * moveController + platformVx, vy);
     }

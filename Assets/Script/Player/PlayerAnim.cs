@@ -4,7 +4,7 @@ using UnityEngine;
 
 public class PlayerAnim : MonoBehaviour
 {
-    private enum Anim { run, jump, idle, fall }
+    private enum Anim { run, jump, idle, fall, doubleJump }
     private Anim state;
     private Anim? lastState;
     private Animator anim;
@@ -35,7 +35,7 @@ public class PlayerAnim : MonoBehaviour
         // 空中时优先使用跳跃/下落状态，不让左右移动把 fall 覆盖成 run
         if (!playerJump.IsGround)
         {
-            state = playerJump.rb.velocity.y > 0 ? Anim.jump : Anim.fall;
+            state = playerJump.rb.velocity.y > 0 ? playerJump.doubleJump ? Anim.doubleJump : Anim.jump : Anim.fall;
         }
         else if (playerMove.moveController != 0)
         {
